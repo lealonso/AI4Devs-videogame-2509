@@ -1,0 +1,175 @@
+<div class="game-container">
+  <div class="game-header">
+    <h1>TETRIS</h1>
+    <div class="header-buttons">
+      <button (click)="onToggleRanking()" class="btn btn-header">
+        Ver Ranking
+      </button>
+      <button (click)="onToggleConfig()" class="btn btn-header">
+        Configuración
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal de Inicio -->
+  <div *ngIf="!gameState?.isStarted" class="modal-overlay">
+    <div class="modal-content start-modal" (click)="$event.stopPropagation()">
+      <h2>¡Bienvenido a Tetris!</h2>
+      <p>Presiona el botón para comenzar</p>
+      <button (click)="onStart()" class="btn btn-primary btn-large">Comenzar Juego</button>
+    </div>
+  </div>
+
+  <!-- Modal de Configuración -->
+  <div *ngIf="showConfig" class="modal-overlay" (click)="onToggleConfig()">
+    <div class="modal-content config-modal" (click)="$event.stopPropagation()">
+      <button class="modal-close" (click)="onToggleConfig()">×</button>
+      <h3>Configuración</h3>
+      <div class="config-option">
+        <label>
+          <input 
+            type="checkbox" 
+            [checked]="gameState?.showGrid" 
+            (change)="onToggleGrid()"
+          />
+          Mostrar regillas (grid)
+        </label>
+        <p class="config-description">
+          Desactiva las regillas para hacer el juego más difícil
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Ranking -->
+  <div *ngIf="showRanking" class="modal-overlay" (click)="onToggleRanking()">
+    <div class="modal-content ranking-modal" (click)="$event.stopPropagation()">
+      <button class="modal-close" (click)="onToggleRanking()">×</button>
+      <h3>Top 10 Mejores Puntuaciones</h3>
+      <div *ngIf="ranking.length === 0" class="no-ranking">
+        <p>Aún no hay puntuaciones registradas</p>
+      </div>
+      <div *ngIf="ranking.length > 0" class="ranking-table-container">
+        <table class="ranking-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Nombre</th>
+              <th>Puntuación</th>
+              <th>Nivel</th>
+              <th>Líneas</th>
+              <th>Fecha</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let player of ranking; let i = index" [class.top-three]="i < 3">
+              <td>{{ i + 1 }}</td>
+              <td>{{ player.name }}</td>
+              <td class="score-cell">{{ player.score | number }}</td>
+              <td>{{ player.level }}</td>
+              <td>{{ player.lines }}</td>
+              <td>{{ formatDate(player.date) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Juego (siempre visible) -->
+  <div class="game-wrapper">
+    <div class="game-info">
+      <div class="info-panel">
+        <h3>Puntuación</h3>
+        <p class="score">{{ gameState?.score || 0 | number }}</p>
+      </div>
+      
+      <div class="info-panel">
+        <h3>Nivel</h3>
+        <p class="level">{{ gameState?.level || 1 }}</p>
+      </div>
+      
+      <div class="info-panel">
+        <h3>Líneas</h3>
+        <p class="lines">{{ gameState?.lines || 0 }}</p>
+      </div>
+      
+      <div class="info-panel">
+        <h3>Siguiente</h3>
+        <canvas #nextCanvas class="next-canvas"></canvas>
+      </div>
+      
+      <div class="info-panel">
+        <button 
+          *ngIf="gameState?.isStarted"
+          (click)="onPause()" 
+          class="btn btn-primary"
+          [disabled]="gameState?.isGameOver">
+          {{ gameState?.isPaused ? 'Continuar' : 'Pausar' }}
+        </button>
+        <button 
+          *ngIf="gameState?.isStarted"
+          (click)="onReset()" 
+          class="btn btn-secondary">
+          Reiniciar
+        </button>
+      </div>
+    </div>
+    
+    <div class="game-board">
+      <canvas #gameCanvas class="main-canvas"></canvas>
+      
+      <!-- Input de nombre cuando se pierde -->
+      <div *ngIf="showNameInput && gameState?.isGameOver" class="name-input-overlay">
+        <div class="name-input-content">
+          <h2>¡Game Over!</h2>
+          <p>Puntuación Final: {{ gameState?.score | number }}</p>
+          <p>Nivel alcanzado: {{ gameState?.level }}</p>
+          <p>Líneas completadas: {{ gameState?.lines }}</p>
+          <div class="input-group">
+            <label for="playerName">Ingresa tu nombre para el ranking:</label>
+            <input 
+              type="text" 
+              id="playerName"
+              [(ngModel)]="playerName" 
+              placeholder="Tu nombre"
+              maxlength="20"
+              (keyup.enter)="onSaveScore()"
+              class="name-input"
+              autofocus
+            />
+          </div>
+          <div class="button-group">
+            <button (click)="onSaveScore()" class="btn btn-primary">Guardar</button>
+            <button (click)="onSkipScore()" class="btn btn-secondary">Omitir</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Over sin input -->
+      <div *ngIf="gameState?.isGameOver && !showNameInput" class="game-over">
+        <h2>¡Game Over!</h2>
+        <p>Puntuación Final: {{ gameState?.score | number }}</p>
+        <button (click)="onReset()" class="btn btn-primary">Jugar de Nuevo</button>
+      </div>
+
+      <!-- Pausa -->
+      <div *ngIf="gameState?.isStarted && gameState?.isPaused && !gameState?.isGameOver && !showRanking && !showConfig" class="pause-overlay">
+        <h2>PAUSA</h2>
+        <p>Presiona P para continuar</p>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Controles -->
+  <div *ngIf="gameState?.isStarted" class="controls-info">
+    <h3>Controles</h3>
+    <ul>
+      <li><strong>← →</strong> Mover izquierda/derecha</li>
+      <li><strong>↓</strong> Bajar más rápido</li>
+      <li><strong>↑</strong> Rotar</li>
+      <li><strong>Espacio</strong> Caer instantáneamente</li>
+      <li><strong>P</strong> Pausar/Continuar</li>
+    </ul>
+  </div>
+</div>
